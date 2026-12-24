@@ -72,15 +72,15 @@ def explain(risks: list[RouteRisk], order: list[int]) -> str:
 
 def _drawback(fastest: RouteRisk, best: RouteRisk) -> str:
     """The first reason why the fastest route lost."""
-    for level in (Level.NO_TRAVEL, Level.SEVERE, Level.HIGH):
+    if fastest.blocked:
+        return "The fastest route has No Travel weather, which is not safe for this load."
+    for level in (Level.SEVERE, Level.HIGH):
         if fastest.miles(level) != best.miles(level):
             here = best.miles(level) or "none"
             return (
                 f"The fastest route has {_miles(fastest.miles(level))} "
                 f"of {level.label} risk, and this one has {here}."
             )
-    if fastest.blocked:
-        return "The fastest route has No Travel weather."
     return (
         f"The fastest route has a higher average risk: {fastest.average:.2f} out of 4, "
         f"against {best.average:.2f}."
