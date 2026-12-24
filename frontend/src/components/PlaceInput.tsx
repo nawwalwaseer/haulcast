@@ -1,3 +1,6 @@
+// This is the search box for the start and the destination.
+// It shows places while the user types.
+
 import { useEffect, useId, useRef, useState } from 'react'
 import { searchPlaces } from '../api'
 import type { Place } from '../types'
@@ -10,6 +13,7 @@ interface Props {
   onChange: (place: Place | null) => void
 }
 
+/** The box and the list of places under it. It works with a mouse, touch or the keyboard. */
 export function PlaceInput({ label, placeholder, value, onChange }: Props) {
   const [text, setText] = useState(value?.label ?? '')
   const [places, setPlaces] = useState<Place[]>([])
@@ -19,6 +23,7 @@ export function PlaceInput({ label, placeholder, value, onChange }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const list = useId()
 
+  // If the place changes from outside, like with the swap button, update the text too.
   const [shown, setShown] = useState(value)
   if (value !== shown) {
     setShown(value)
@@ -28,6 +33,8 @@ export function PlaceInput({ label, placeholder, value, onChange }: Props) {
   const query = text.trim()
   const searching = open && !value && query.length >= 2
 
+  // Wait a moment after the last key, then search.
+  // This way we do not send a request for every letter.
   useEffect(() => {
     if (!searching) return
     const controller = new AbortController()
@@ -49,12 +56,14 @@ export function PlaceInput({ label, placeholder, value, onChange }: Props) {
     }
   }, [query, searching])
 
+  /** The user picked a place from the list. */
   function choose(place: Place) {
     onChange(place)
     setText(place.label)
     setOpen(false)
   }
 
+  /** The user changed the text, so the old place is not chosen any more. */
   function edit(next: string) {
     setText(next)
     setOpen(true)
@@ -65,6 +74,7 @@ export function PlaceInput({ label, placeholder, value, onChange }: Props) {
     }
   }
 
+  /** Up and down keys move in the list. Enter picks a place and Escape closes the list. */
   function onKeyDown(event: React.KeyboardEvent) {
     if (event.key === 'Escape') setOpen(false)
     if (!searching || !places.length) return

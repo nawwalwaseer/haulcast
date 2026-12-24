@@ -1,6 +1,12 @@
+// This file remembers which hour the slider is on.
+// The map, the truck and the forecast bar all read it.
+
 import { useSyncExternalStore } from 'react'
 
-/** Holds the slider hour outside React state, so playing it does not redraw the whole page. */
+/**
+ * Keep the hour here and not in the page state.
+ * Then moving the slider does not draw the whole page again, so it stays fast.
+ */
 export function createHourStore() {
   let hour = 0
   const listeners = new Set<() => void>()
@@ -19,6 +25,7 @@ export function createHourStore() {
 
 export type HourStore = ReturnType<typeof createHourStore>
 
+/** Read the hour inside a component and update when it changes. */
 export function useHour(store: HourStore): number {
   return useSyncExternalStore(store.subscribe, store.get)
 }

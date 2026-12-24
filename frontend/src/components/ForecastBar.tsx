@@ -1,3 +1,6 @@
+// This is the bar at the bottom of the map.
+// It has the play button, the time slider and the weather buttons.
+
 import { useEffect, useState } from 'react'
 import { formatDay, formatTime, zoneName } from '../lib/format'
 import { RAMPS } from '../lib/heatfield'
@@ -6,12 +9,14 @@ import { LEVELS, LEVEL_ORDER } from '../lib/levels'
 import type { HeatLayer, Plan } from '../types'
 import { Icon } from './Icon'
 
+/** The four weather buttons and their units. */
 const LAYERS: { id: HeatLayer; name: string; unit: string }[] = [
   { id: 'risk', name: 'Risk', unit: '' },
   { id: 'wind', name: 'Wind', unit: 'mph' },
   { id: 'rain', name: 'Rain', unit: 'in/hr' },
   { id: 'snow', name: 'Snow', unit: 'in/hr' },
 ]
+/** When playing, 4 hours of weather pass every second. */
 const HOURS_PER_SECOND = 4
 
 interface Props {
@@ -21,11 +26,14 @@ interface Props {
   onLayer: (layer: HeatLayer) => void
 }
 
+/** Shows the bar and moves the time for the whole map. */
 export function ForecastBar({ plan, store, layer, onLayer }: Props) {
   const hour = useHour(store)
   const [playing, setPlaying] = useState(false)
   const { hours } = plan.heatmap
 
+  // While playing, move the time forward a little on every frame.
+  // Stop at the last hour.
   useEffect(() => {
     if (!playing) return
     let previous = performance.now()
@@ -95,6 +103,7 @@ export function ForecastBar({ plan, store, layer, onLayer }: Props) {
   )
 }
 
+/** Shows what the colors mean for the chosen layer. */
 function Legend({ layer }: { layer: HeatLayer }) {
   if (layer === 'risk') {
     return (

@@ -1,3 +1,5 @@
+// This is the card for one route in the list.
+
 import { formatDay, formatDuration, formatMiles, formatTime, zoneName } from '../lib/format'
 import { LEVELS, LEVEL_ORDER } from '../lib/levels'
 import type { TruckRoute } from '../types'
@@ -14,6 +16,10 @@ interface Props {
   onOpenCheckpoint: (index: number) => void
 }
 
+/**
+ * Shows the time, the miles, the arrival and the risk of a route.
+ * If the route is chosen, it opens and shows the checkpoints too.
+ */
 export function RouteCard({ route, best, selected, openMile, onSelect, onOpenCheckpoint }: Props) {
   const end = route.checkpoints[route.checkpoints.length - 1]
   const restSeconds = route.travel_seconds - route.drive_seconds
@@ -67,6 +73,10 @@ export function RouteCard({ route, best, selected, openMile, onSelect, onOpenChe
   )
 }
 
+/**
+ * The colored bar that shows the risk from start to end.
+ * Each color is as long as the miles with that risk.
+ */
 function RiskBar({ route }: { route: TruckRoute }) {
   const marks = route.checkpoints
   const stops = marks.flatMap((point, i) => {

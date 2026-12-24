@@ -1,3 +1,6 @@
+// This file shows the map.
+// It draws the routes, the checkpoints, the heatmap, the labels and the truck.
+
 import 'maplibre-gl/dist/maplibre-gl.css'
 import {
   type CanvasSource,
@@ -22,6 +25,7 @@ import type { Checkpoint, HeatLayer, Plan } from '../types'
 setWorkerUrl(workerUrl)
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
+/** Tells the map which color to use for each risk level. */
 const LEVEL_COLOR = [
   'match',
   ['get', 'level'],
@@ -40,16 +44,19 @@ interface Props {
   onOpenCheckpoint: (index: number | null) => void
 }
 
+/** Each part below does one job, and runs again only when its own data changes. */
 export default function MapView(props: Props) {
   const { plan, selectedId, layer, hours, openCheckpoint } = props
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibre | null>(null)
   const [supported] = useState(() => !!document.createElement('canvas').getContext('webgl2'))
+  // Keep the newest props here, so map clicks never use old ones.
   const handlers = useRef(props)
   useEffect(() => {
     handlers.current = props
   })
 
+  // Make the map one time, when the page opens. It starts with a view of the US.
   useEffect(() => {
     if (!supported) return
     const instance = new MapLibre({
@@ -78,6 +85,7 @@ export default function MapView(props: Props) {
     }
   }, [supported])
 
+  // Handle clicks. A click on a route picks it. A click on a dot opens that checkpoint.
   useEffect(() => {
     if (!map) return
     const pick = (event: { features?: { properties: Record<string, unknown> }[] }) => {
@@ -104,6 +112,7 @@ export default function MapView(props: Props) {
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe())
   }, [map])
 
+  // When a new plan comes, draw its routes and dots, and zoom to show all of them.
   useEffect(() => {
     if (!map) return
     const routes = map.getSource<GeoJSONSource>('routes')!
@@ -146,6 +155,7 @@ export default function MapView(props: Props) {
     return () => sidePanel.removeEventListener('change', onLayoutChange)
   }, [map, plan])
 
+  // Make the chosen route thick and the other routes thin.
   useEffect(() => {
     if (!map) return
     const chosen = ['==', ['get', 'route'], selectedId ?? '']
@@ -158,6 +168,8 @@ export default function MapView(props: Props) {
     }
   }, [map, selectedId])
 
+  // Draw the heatmap under the routes.
+  // Paint it again each time the hour or the layer changes.
   const field = useMemo(() => (plan ? new HeatField(plan.heatmap, plan.routes) : null), [plan])
   useEffect(() => {
     if (!map || !field) return
@@ -207,6 +219,7 @@ export default function MapView(props: Props) {
     }
   }, [map, field, layer, hours])
 
+  // Put a time label on each route, and a pin at the start and at the end.
   useEffect(() => {
     if (!map || !plan) return
     const positions = labelPoints(plan.routes)
@@ -240,6 +253,7 @@ export default function MapView(props: Props) {
   }, [map, plan, selectedId])
 
   const selected = plan?.routes.find((route) => route.id === selectedId) ?? null
+  // Show the truck on the chosen route and move it when the hour changes.
   useEffect(() => {
     if (!map || !selected) return
     const locate = truckTracker(selected)
@@ -255,6 +269,7 @@ export default function MapView(props: Props) {
     }
   }, [map, selected, hours])
 
+  // When a checkpoint is open, show its card and move the map to it.
   useEffect(() => {
     const point = openCheckpoint === null ? null : selected?.checkpoints[openCheckpoint]
     if (!map || !point) return
@@ -280,6 +295,10 @@ export default function MapView(props: Props) {
   )
 }
 
+/**
+ * Add the empty lines and dots to the map. We fill them when a plan is ready.
+ * One wide line cannot be seen. It makes the routes easier to tap.
+ */
 function addLayers(map: MapLibre) {
   const empty = { type: 'FeatureCollection' as const, features: [] }
   map.addSource('routes', { type: 'geojson', data: empty })
@@ -319,6 +338,7 @@ function addLayers(map: MapLibre) {
   circle('points-selected', 3, 8, 1)
 }
 
+/** Build the small card for a checkpoint, with the time, the weather and the cause of the risk. */
 function checkpointCard(point: Checkpoint): HTMLElement {
   const card = document.createElement('div')
   card.className = 'point-card'

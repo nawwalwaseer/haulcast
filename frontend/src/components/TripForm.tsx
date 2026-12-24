@@ -1,3 +1,5 @@
+// This is the form where the user enters the trip.
+
 import { useState } from 'react'
 import { toInputValue } from '../lib/format'
 import type { Place, TripRequest } from '../types'
@@ -7,6 +9,7 @@ import { PlaceInput } from './PlaceInput'
 const INTERVALS = [10, 25, 50]
 const DAY = 24 * 3600 * 1000
 
+/** Make a place for the example trips below. */
 const city = (name: string, state: string, lat: number, lon: number): Place => ({
   label: `${name}, ${state}`,
   name,
@@ -15,6 +18,7 @@ const city = (name: string, state: string, lat: number, lon: number): Place => (
   lon,
 })
 
+/** Trips the user can try with one click. */
 const EXAMPLES: [Place, Place][] = [
   [city('Chicago', 'Illinois', 41.87556, -87.62442), city('Denver', 'Colorado', 39.73924, -104.98486)],
   [city('Dallas', 'Texas', 32.77627, -96.79686), city('Atlanta', 'Georgia', 33.74899, -84.39026)],
@@ -26,6 +30,7 @@ interface Props {
   onSubmit: (trip: TripRequest) => void
 }
 
+/** Asks for the start, destination, departure, load and how often to check the weather. */
 export function TripForm({ busy, onSubmit }: Props) {
   const [origin, setOrigin] = useState<Place | null>(null)
   const [destination, setDestination] = useState<Place | null>(null)
@@ -39,6 +44,10 @@ export function TripForm({ busy, onSubmit }: Props) {
     max: toInputValue(new Date(Date.now() + 10 * DAY)),
   }))
 
+  /**
+   * Check the form first. If something is missing, say what it is.
+   * If all is fine, send the trip.
+   */
   function submit(from = origin, to = destination) {
     const pounds = Number(load.replace(/,/g, ''))
     if (!from || !to) {

@@ -1,3 +1,6 @@
+// This is the main page. It joins the form, the map, the route cards and the forecast bar.
+// It also remembers the trip, the chosen route and the open checkpoint.
+
 import { Suspense, lazy, useRef, useState } from 'react'
 import { planTrip } from './api'
 import { ForecastBar } from './components/ForecastBar'
@@ -9,8 +12,10 @@ import { createHourStore } from './lib/hourStore'
 import { type SheetSize, isPhone } from './lib/layout'
 import type { HeatLayer, Plan, TripRequest } from './types'
 
+/** The map code is big, so we load it on its own. The form shows up first. */
 const MapView = lazy(() => import('./components/MapView'))
 
+/** The whole page. */
 export default function App() {
   const [trip, setTrip] = useState<TripRequest | null>(null)
   const [plan, setPlan] = useState<Plan | null>(null)
@@ -24,6 +29,10 @@ export default function App() {
   const [hours] = useState(createHourStore)
   const request = useRef<AbortController | null>(null)
 
+  /**
+   * Runs when the user asks for routes.
+   * If an older search is still running, we stop it. Then we show the best route first.
+   */
   async function submit(next: TripRequest) {
     request.current?.abort()
     const controller = new AbortController()
@@ -47,12 +56,17 @@ export default function App() {
     if (request.current === controller) setBusy(false)
   }
 
+  /** Runs when the user picks a route on the map or in the list. */
   function selectRoute(id: string) {
     if (id === selectedId) return
     setSelectedId(id)
     setCheckpoint(null)
   }
 
+  /**
+   * Open one checkpoint and move the time to when the truck gets there.
+   * On a phone, make the panel small so the map can be seen.
+   */
   function openCheckpoint(index: number | null) {
     setCheckpoint(index)
     if (index === null) return
@@ -61,6 +75,7 @@ export default function App() {
     if (isPhone()) setSize('peek')
   }
 
+  // Best route first. If the backend picked no route, we show "Do not travel".
   const routes = plan ? [...plan.routes].sort((a, b) => a.rank - b.rank) : []
   const selected = plan?.routes.find((route) => route.id === selectedId)
   const blocked = plan !== null && plan.recommendation.route_id === null
@@ -158,6 +173,7 @@ export default function App() {
   )
 }
 
+/** The message and grey boxes the user sees while we look for routes. */
 function Loading() {
   return (
     <div className="loading">

@@ -1,3 +1,6 @@
+// All the small icons on the page.
+
+/** The shape of each icon. */
 const PATHS = {
   swap: 'M8 4v14m0 0-3.5-3.5M8 18l3.5-3.5M16 20V6m0 0-3.5 3.5M16 6l3.5 3.5',
   close: 'M6 6l12 12M18 6 6 18',
@@ -16,6 +19,7 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS
 
+/** Draw one icon by its name. */
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return (
     <svg

@@ -1,3 +1,5 @@
+// This is the list of checkpoints inside a route card.
+
 import { formatDay, formatDuration, formatTime, zoneName } from '../lib/format'
 import { LEVELS } from '../lib/levels'
 import type { Checkpoint, TruckRoute } from '../types'
@@ -10,9 +12,14 @@ interface Props {
   onOpen: (index: number) => void
 }
 
+/** The day and time zone of a checkpoint. We show it again only when it changes. */
 const dayOf = (point: Checkpoint) =>
   `${formatDay(point.eta, point.timezone)}, ${zoneName(point.eta, point.timezone)}`
 
+/**
+ * Shows each checkpoint with its time, weather and risk.
+ * Breaks and rests are shown between the checkpoints.
+ */
 export function Timeline({ route, openMile, onOpen }: Props) {
   const points = route.checkpoints
   const nameOf = (index: number) => {

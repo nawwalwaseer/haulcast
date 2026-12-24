@@ -1,13 +1,24 @@
+// This file does the map math on the page.
+// It finds where the truck is and where the route labels go.
+
 import type { LngLat, TruckRoute } from '../types'
 
 const RAD = Math.PI / 180
 
+/**
+ * Find how many miles are between two points.
+ * This is a fast way that is good enough for drawing.
+ */
 export function milesBetween([lon1, lat1]: LngLat, [lon2, lat2]: LngLat): number {
   const x = (lon2 - lon1) * RAD * Math.cos(((lat1 + lat2) / 2) * RAD)
   const y = (lat2 - lat1) * RAD
   return Math.hypot(x, y) * 3958.8
 }
 
+/**
+ * Guess a value that sits between two values we know.
+ * Example: mile 10 is at hour 1 and mile 20 is at hour 2, so mile 15 is at hour 1.5.
+ */
 export function interpolate(xs: number[], ys: number[], x: number): number {
   if (x <= xs[0]) return ys[0]
   const last = xs.length - 1
@@ -23,7 +34,10 @@ export function interpolate(xs: number[], ys: number[], x: number): number {
   return ys[low] + (span ? ((ys[high] - ys[low]) * (x - xs[low])) / span : 0)
 }
 
-/** Gives the position of the truck on a route for any hour after departure. */
+/**
+ * Give an hour and get the place of the truck on the map.
+ * When the driver rests, the truck stays in the same place.
+ */
 export function truckTracker(route: TruckRoute): (hour: number) => LngLat {
   const path = route.sections.flatMap((section) => section.path)
   const drawn = [0]
@@ -51,7 +65,10 @@ export function truckTracker(route: TruckRoute): (hour: number) => LngLat {
   }
 }
 
-/** A place on each route that is far from the other routes, good for a label. */
+/**
+ * Find a good place for the time label of each route.
+ * We pick a spot far from the other routes, so the labels do not cover each other.
+ */
 export function labelPoints(routes: TruckRoute[]): LngLat[] {
   return routes.map((route) => {
     const others = routes.filter((r) => r !== route).flatMap((r) => r.checkpoints)

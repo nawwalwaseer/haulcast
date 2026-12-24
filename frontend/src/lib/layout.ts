@@ -1,17 +1,27 @@
+// This file handles the size of the panel on phones and big screens.
+
+/** The phone panel can be small, half or almost full screen. */
 export type SheetSize = 'peek' | 'half' | 'full'
 
 const PEEK = 172
 export const SIDE_PANEL = '(min-width: 860px), (min-width: 640px) and (max-height: 500px)'
 
-/** Phones use a bottom sheet. Wide screens and sideways phones use a side panel. */
+/**
+ * True on a phone held upright. Then the panel sits at the bottom.
+ * On wide screens and sideways phones, the panel is at the side.
+ */
 export const isPhone = () => !window.matchMedia(SIDE_PANEL).matches
 
+/** How tall the phone panel is for each size, in pixels. */
 export function sheetHeight(size: SheetSize): number {
   if (size === 'peek') return PEEK
   return Math.round(window.innerHeight * (size === 'half' ? 0.5 : 0.88))
 }
 
-/** Space the panels cover, so the map can centre things in the part that is visible. */
+/**
+ * Find how much of the map is covered by the panels.
+ * The map then puts the route in the part you can see.
+ */
 export function mapPadding(size: SheetSize) {
   if (!isPhone()) {
     const panel = document.querySelector<HTMLElement>('.sheet')?.offsetWidth ?? 0

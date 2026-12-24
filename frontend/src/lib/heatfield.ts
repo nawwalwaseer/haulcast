@@ -1,13 +1,19 @@
+// This file draws the heatmap picture.
+// We only know the weather at some points, so it fills in the space between them.
+
 import type { HeatLayer, Heatmap, LngLat, TruckRoute } from '../types'
 import { milesBetween } from './geo'
 import { LEVELS, LEVEL_ORDER } from './levels'
 
+/** The picture is 260 pixels on its long side. The map makes it bigger and smooth. */
 const LONG_SIDE = 260
+/** Each pixel uses the 6 closest weather points. */
 const NEIGHBOURS = 6
 
 type Color = [number, number, number, number]
 type Ramp = [number, Color][]
 
+/** Change a color like #1f9254 into red, green and blue, and add how clear it is. */
 function hex(color: string, alpha: number): Color {
   const value = parseInt(color.slice(1), 16)
   return [value >> 16, (value >> 8) & 255, value & 255, alpha]
@@ -17,6 +23,10 @@ const riskRamp: Ramp = LEVEL_ORDER.map((level) => [level, hex(LEVELS[level].colo
 riskRamp[0][1][3] = 0.16
 riskRamp.splice(1, 0, [0.75, hex('#7fb63c', 0.42)])
 
+/**
+ * The colors for each layer. Each row is a value and its color.
+ * Example: wind is light blue at 0 mph and red at 55 mph.
+ */
 export const RAMPS: Record<HeatLayer, Ramp> = {
   risk: riskRamp,
   wind: [
@@ -47,6 +57,7 @@ export const RAMPS: Record<HeatLayer, Ramp> = {
 
 const STEPS = 512
 
+/** Make a list of ready colors, so we do not work them out again for each pixel. */
 function lookup(ramp: Ramp): { colors: Float32Array; max: number } {
   const max = ramp[ramp.length - 1][0]
   const colors = new Float32Array((STEPS + 1) * 4)
@@ -63,14 +74,14 @@ function lookup(ramp: Ramp): { colors: Float32Array; max: number } {
   return { colors, max }
 }
 
+/** The map is flat but the earth is round. These two change between the two. */
 const mercator = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))
 const latitude = (y: number) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90
 
 /**
- * Turns forecast points into a smooth picture of the corridor.
- *
- * The slow part, finding which points affect each pixel, is done once. Drawing another
- * hour is then only a weighted sum, so the slider can redraw on every frame.
+ * Makes the smooth color picture around the roads.
+ * The slow work is done one time, when the trip is ready.
+ * After that, showing another hour is fast, so the slider moves smoothly.
  */
 export class HeatField {
   readonly width: number
@@ -86,6 +97,10 @@ export class HeatField {
     Object.entries(RAMPS).map(([layer, ramp]) => [layer, lookup(ramp)]),
   ) as Record<HeatLayer, ReturnType<typeof lookup>>
 
+  /**
+   * The slow part. For each pixel near a road, find the closest weather points.
+   * A closer point counts more. Pixels far from the road stay empty.
+   */
   constructor(heatmap: Heatmap, routes: TruckRoute[]) {
     this.heatmap = heatmap
     const { points } = heatmap
@@ -153,7 +168,10 @@ export class HeatField {
     this.current = new Float32Array(points.length)
   }
 
-  /** Fills an RGBA buffer with one moment of the forecast. The hour can be a fraction. */
+  /**
+   * The fast part. Paint the picture for one hour.
+   * The hour can be 2.5, and then we mix hour 2 and hour 3.
+   */
   draw(target: Uint8ClampedArray, layer: HeatLayer, hour: number): void {
     const series = this.heatmap[layer]
     const before = Math.min(this.heatmap.hours, Math.max(0, Math.floor(hour)))
@@ -180,6 +198,10 @@ export class HeatField {
   }
 }
 
+/**
+ * Get points along the routes with an even gap.
+ * We use them to check how far each pixel is from the road.
+ */
 function routePoints(routes: TruckRoute[], gap: number): LngLat[] {
   return routes.flatMap((route) => {
     const kept: LngLat[] = []
