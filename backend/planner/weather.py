@@ -1,5 +1,6 @@
-"""Gets the weather forecast for points on the map.
-Then it gives the weather at the time the truck gets there.
+"""This file gets the weather forecast.
+The weather can change while the truck is driving.
+So we look at the weather for the time the truck gets to each place.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -27,7 +28,7 @@ OUT_OF_RANGE = (
 
 @dataclass(frozen=True)
 class Conditions:
-    """The weather at one place and time."""
+    """The weather at one place at one time."""
 
     wind: float
     gust: float
@@ -37,7 +38,7 @@ class Conditions:
 
 @dataclass
 class Forecast:
-    """The hourly forecast for one place."""
+    """The weather at one place for many hours, one value for each hour."""
 
     timezone: str
     start: int
@@ -47,7 +48,10 @@ class Forecast:
     snow: list[float | None]
 
     def at(self, timestamp: float) -> Conditions:
-        """Weather at a given time. Wind is worked out between the two nearest hours."""
+        """Get the weather at an exact time.
+        Example: at 2:30, the wind is halfway between the 2:00 and 3:00 wind.
+        Rain and snow use the total for that hour.
+        """
         position = (timestamp - self.start) / HOUR
         after = ceil(position)
         before = max(0, after - 1) if after > position else after
@@ -75,12 +79,17 @@ class Forecast:
 
 
 def cell_of(point: Point) -> Point:
-    """Round a point to about 2 miles, so nearby points share one forecast."""
+    """Move a point to the nearest spot on a small grid.
+    Points that are close together then share the same forecast.
+    """
     return tuple(round(round(value / CELL_DEGREES) * CELL_DEGREES, 2) for value in point)
 
 
 def forecasts_for(points: list[Point], days: int) -> dict[Point, Forecast]:
-    """Get forecasts for all the points. Saved ones are used first."""
+    """Get the forecast for all the points.
+    Use the saved ones first and ask the service only for the rest.
+    We save them for 45 minutes.
+    """
     cells = list(dict.fromkeys(cell_of(p) for p in points))
     keys = {cell: f"forecast:{days}:{cell[0]}:{cell[1]}" for cell in cells}
     cached = cache.get_many(keys.values())
@@ -96,7 +105,7 @@ def forecasts_for(points: list[Point], days: int) -> dict[Point, Forecast]:
 
 
 def _fetch(cells: list[Point], days: int) -> dict[Point, Forecast]:
-    """Ask the weather service for one group of points."""
+    """Ask the weather service about many points in one go."""
     params = {
         "latitude": ",".join(str(c[0]) for c in cells),
         "longitude": ",".join(str(c[1]) for c in cells),
@@ -119,7 +128,9 @@ def _fetch(cells: list[Point], days: int) -> dict[Point, Forecast]:
 
 
 def _parse(place: dict) -> Forecast:
-    """Turn the answer for one place into a Forecast."""
+    """Take the answer for one place and keep only what we need.
+    Normal rain and showers are added together.
+    """
     hourly = place["hourly"]
     rain = [
         None if a is None or b is None else a + b for a, b in zip(hourly["rain"], hourly["showers"])

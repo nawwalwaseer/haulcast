@@ -1,4 +1,4 @@
-"""Takes requests from the page and sends back answers.
+"""This file gets the requests from the page and sends the answers back.
 The real work is done in places.py and service.py.
 """
 
@@ -13,7 +13,9 @@ from .service import InvalidTrip, plan_trip
 
 @api_view(["GET"])
 def search_places(request):
-    """Return places that match what the user typed."""
+    """Runs when the user types in the search box.
+    It needs at least 2 letters, then it sends back the matching places.
+    """
     text = request.query_params.get("q", "").strip()[:120]
     if len(text) < 2:
         return Response({"places": []})
@@ -25,7 +27,10 @@ def search_places(request):
 
 @api_view(["POST"])
 def plan(request):
-    """Check the trip details, plan the trip and return the result."""
+    """Runs when the user asks for a route.
+    It checks the details, plans the trip and sends back the result.
+    If something goes wrong, it sends a clear message.
+    """
     serializer = TripSerializer(data=request.data)
     if not serializer.is_valid():
         return _error(_first_message(serializer.errors), 400)
@@ -38,12 +43,14 @@ def plan(request):
 
 
 def _error(message: str, status: int) -> Response:
-    """Send an error message back to the page."""
+    """Send an error message to the page."""
     return Response({"error": message}, status=status)
 
 
 def _first_message(errors, field: str = "") -> str:
-    """Pick the first error and write it as simple text."""
+    """There can be many errors at once.
+    We take the first one and write it in a simple way.
+    """
     if isinstance(errors, dict):
         field, errors = next(iter(errors.items()))
         return _first_message(errors, "" if field == "non_field_errors" else field)

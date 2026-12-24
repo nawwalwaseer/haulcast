@@ -1,5 +1,5 @@
-"""The API addresses.
-One to search places and one to plan a trip.
+"""This file has the two addresses the page can call.
+"places" finds a place and "plan" plans a trip.
 """
 
 from django.urls import path

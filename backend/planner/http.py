@@ -1,5 +1,5 @@
-"""Calls the outside map and weather services.
-If a service is busy, it waits a little and tries again.
+"""This file talks to the outside map and weather services.
+If a service is busy, it waits a little and asks again.
 """
 
 import logging
@@ -14,11 +14,15 @@ RETRY_DELAYS = (1, 2.5)
 
 
 class UpstreamError(Exception):
-    """A map or weather service failed. The message is safe to show to the user."""
+    """We use this error when an outside service does not work.
+    The user can see this message, so it has no private details.
+    """
 
 
 def fetch_json(method: str, url: str, *, timeout: float = 20, **kwargs):
-    """Call a service and return its data. Try up to 3 times if it is busy."""
+    """Ask a service for data and give the answer back.
+    If it is busy, try again. After 3 tries, stop and show an error.
+    """
     host = url.split("/")[2]
     for delay in (*RETRY_DELAYS, None):
         try:

@@ -1,5 +1,5 @@
-"""Checks the trip details sent by the page.
-Bad values are stopped here, before any route is planned.
+"""This file checks the trip details that come from the page.
+If something is wrong, we stop here and tell the user.
 """
 
 from datetime import datetime
@@ -11,14 +11,16 @@ from .service import INTERVALS, Trip
 
 
 class PlaceField(serializers.Serializer):
-    """A place on the map, as latitude and longitude."""
+    """One place on the map. The numbers must be real map positions."""
 
     lat = serializers.FloatField(min_value=-90, max_value=90)
     lon = serializers.FloatField(min_value=-180, max_value=180)
 
 
 class TripSerializer(serializers.Serializer):
-    """All the trip details the user can send, with their limits."""
+    """All the details of a trip, and what is allowed for each one.
+    Example: the load can be from 0 to 80,000 lb.
+    """
 
     origin = PlaceField()
     destination = PlaceField()
@@ -28,7 +30,9 @@ class TripSerializer(serializers.Serializer):
     include_rest = serializers.BooleanField(default=True)
 
     def validate_departure(self, value):
-        """Check that the departure is a real date and time."""
+        """Check that the start time is a real date and time.
+        If it is empty, the trip starts now.
+        """
         if not value:
             return None
         try:
@@ -39,14 +43,16 @@ class TripSerializer(serializers.Serializer):
             ) from error
 
     def validate(self, data):
-        """Check that the two places are at least a mile apart."""
+        """Check that the two places are not the same.
+        They must be at least one mile apart.
+        """
         start, end = (tuple(data[k].values()) for k in ("origin", "destination"))
         if miles_between(start, end) < 1:
             raise serializers.ValidationError("Choose two places that are at least a mile apart.")
         return data
 
     def to_trip(self) -> Trip:
-        """Turn the checked details into a Trip."""
+        """Everything is fine, so put the details into a Trip."""
         data = dict(self.validated_data)
         for key in ("origin", "destination"):
             data[key] = (data[key]["lat"], data[key]["lon"])

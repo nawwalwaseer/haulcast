@@ -1,5 +1,6 @@
-"""Adds the breaks and rest a truck driver needs under US rules.
-A 30 minute break after 8 hours of driving, and 10 hours of rest after 11.
+"""This file adds the stops a truck driver must take in the US.
+After 8 hours of driving, the driver takes a 30 minute break.
+After 11 hours of driving, the driver rests for 10 hours.
 """
 
 from dataclasses import dataclass
@@ -14,7 +15,9 @@ BREAK = HOUR // 2
 
 @dataclass(frozen=True)
 class Stop:
-    """One break or rest: when it starts and how long it is."""
+    """One stop. It can be a short break or a long rest.
+    It knows when the stop starts and how long it is.
+    """
 
     kind: str
     drive_seconds: float
@@ -22,7 +25,9 @@ class Stop:
 
 
 def planned_stops(drive_seconds: float) -> list[Stop]:
-    """List every break and rest needed for this much driving."""
+    """Make a list of all the stops for this trip.
+    A short trip has none. A long trip can have many.
+    """
     stops = []
     for shift in range(ceil(drive_seconds / SHIFT)):
         start = shift * SHIFT
@@ -34,5 +39,7 @@ def planned_stops(drive_seconds: float) -> list[Stop]:
 
 
 def elapsed_seconds(drive_seconds: float, stops: list[Stop]) -> float:
-    """Total time since the start: driving time plus the stops so far."""
+    """The real time since the truck left.
+    It is the driving time plus all the stops taken before now.
+    """
     return drive_seconds + sum(s.duration for s in stops if s.drive_seconds < drive_seconds)

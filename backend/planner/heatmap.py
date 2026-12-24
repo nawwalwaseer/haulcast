@@ -1,5 +1,6 @@
-"""Prepares the weather colors around the roads.
-It picks points near the routes and gets the risk at each one for 48 hours.
+"""This file gets the weather colors ready for the map.
+It picks points near the roads.
+Then it finds the risk at each point, for every hour of the next 48 hours.
 """
 
 from math import cos, floor, radians
@@ -16,7 +17,9 @@ MILES_PER_DEGREE = 69.0
 
 
 def corridor_grid(routes: list[Route]) -> tuple[list[Point], float]:
-    """Pick evenly spaced points around the routes, and return the gap between them in miles."""
+    """Pick points around the routes, all the same distance apart.
+    If there are too many points, make the gap bigger and try again.
+    """
     path = [p for route in routes for p in route.sample(100)]
     spacing = max(3.0, max(r.total_miles for r in routes) / 30)
     while True:
@@ -27,7 +30,9 @@ def corridor_grid(routes: list[Route]) -> tuple[list[Point], float]:
 
 
 def _grid_near(path: list[Point], spacing: float) -> list[Point]:
-    """Make a grid of points and keep only the ones close to the road."""
+    """Make a grid of points, like squares on paper.
+    Keep only the points that are close to the road.
+    """
     middle = sum(p[0] for p in path) / len(path)
     dlat = spacing / MILES_PER_DEGREE
     dlon = dlat / cos(radians(middle))
@@ -53,7 +58,9 @@ def build_heatmap(
     departure: float,
     load_lb: float,
 ) -> dict:
-    """Get the risk, wind, rain and snow at every point for each hour."""
+    """For each point, save the risk, wind, rain and snow for every hour.
+    The page uses these numbers to draw the colors.
+    """
     cells = list(dict.fromkeys(cell_of(p) for p in points))
     result = {
         "hours": HOURS,

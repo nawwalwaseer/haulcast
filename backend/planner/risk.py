@@ -1,5 +1,6 @@
-"""Turns wind, rain and snow into a risk level.
-Heavy trucks get a stricter level in strong wind.
+"""This file says how risky the weather is.
+It looks at wind, rain and snow and gives a level from Low to No Travel.
+A heavy truck gets a higher level when the wind is strong.
 """
 
 from dataclasses import dataclass
@@ -7,7 +8,7 @@ from enum import IntEnum
 
 
 class Level(IntEnum):
-    """The five risk levels, from Low to No Travel."""
+    """The five risk levels. 0 is the safest and 4 means do not drive."""
 
     LOW = 0
     MODERATE = 1
@@ -17,7 +18,7 @@ class Level(IntEnum):
 
     @property
     def label(self) -> str:
-        """The level name as shown on the page, like "No Travel"."""
+        """The name of the level that the user sees, like "No Travel"."""
         return self.name.replace("_", " ").title()
 
 
@@ -32,29 +33,33 @@ VERY_HEAVY_LOAD_LB = 40_000
 
 @dataclass(frozen=True)
 class Risk:
-    """A risk level and the weather that caused it."""
+    """The risk level, and the reason for it, like "Wind 50 mph"."""
 
     level: Level
     reasons: tuple[str, ...]
 
 
 def wind_level(mph: float) -> Level:
-    """Risk level from wind only, before looking at the load."""
+    """Find the risk level from the wind speed.
+    This does not look at the load yet.
+    """
     return Level(sum(mph >= start for start in WIND_MPH))
 
 
 def rain_level(inches: float) -> Level:
-    """Risk level from rain."""
+    """Find the risk level from how much rain falls in one hour."""
     return _precipitation_level(inches, RAIN_IN_PER_HOUR)
 
 
 def snow_level(inches: float) -> Level:
-    """Risk level from snow."""
+    """Find the risk level from how much snow falls in one hour."""
     return _precipitation_level(inches, SNOW_IN_PER_HOUR)
 
 
 def _precipitation_level(inches: float, starts: tuple[float, ...]) -> Level:
-    """Find the level for rain or snow from its list of limits."""
+    """Rain and snow work the same way, so both use this.
+    It compares the amount with the limits and gives the level.
+    """
     # The rules say "more than" for No Travel, so the last limit itself is still Severe.
     *lower, no_travel = starts
     if inches > no_travel:
@@ -63,7 +68,10 @@ def _precipitation_level(inches: float, starts: tuple[float, ...]) -> Level:
 
 
 def loaded_wind_level(mph: float, load_lb: float) -> Level:
-    """Wind level after the load rules. Heavy trucks can move up one level."""
+    """Find the wind level again, but now with the load.
+    Over 30,000 lb, Severe wind becomes No Travel.
+    Over 40,000 lb, High wind becomes Severe.
+    """
     level = wind_level(mph)
     if level == Level.SEVERE and load_lb > HEAVY_LOAD_LB:
         return Level.NO_TRAVEL
@@ -73,7 +81,9 @@ def loaded_wind_level(mph: float, load_lb: float) -> Level:
 
 
 def assess(wind: float, rain: float, snow: float, load_lb: float) -> Risk:
-    """Final risk at a checkpoint. The worst of wind, rain and snow decides it."""
+    """Give the final risk for one checkpoint.
+    We check wind, rain and snow. The worst one decides the level.
+    """
     wind_text = f"Wind {wind:.0f} mph"
     if loaded_wind_level(wind, load_lb) > wind_level(wind):
         wind_text += f" with a {load_lb:,.0f} lb load"
@@ -89,7 +99,9 @@ def assess(wind: float, rain: float, snow: float, load_lb: float) -> Risk:
 
 
 def score(wind: float, rain: float, snow: float, load_lb: float) -> float:
-    """Risk as a number from 0 to 4 for the heatmap. Rounding down gives the level."""
+    """Give the risk as a number from 0 to 4, like 1.5.
+    The heatmap uses it so the colors change slowly and not in jumps.
+    """
     values = (
         _position(wind, WIND_MPH, loaded_wind_level(wind, load_lb)),
         _position(rain, RAIN_IN_PER_HOUR, rain_level(rain)),
@@ -99,7 +111,9 @@ def score(wind: float, rain: float, snow: float, load_lb: float) -> float:
 
 
 def _position(value: float, starts: tuple[float, ...], level: Level) -> float:
-    """Turn one weather value into a number from 0 to 4."""
+    """Change one weather value into a number from 0 to 4.
+    Example: wind halfway between Moderate and High gives 1.5.
+    """
     if level == Level.NO_TRAVEL:
         return 4.0
     low, high = (0, *starts)[level], starts[level]
