@@ -1,4 +1,4 @@
-"""US hours-of-service rules for a rested driver with property-carrying cargo.
+"""Driver breaks and rest, from the US hours-of-service rules.
 
 The driver may drive 11 hours, then needs 10 hours off duty. A 30 minute break is
 needed after 8 hours of driving.

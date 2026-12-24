@@ -1,3 +1,5 @@
+"""Place search."""
+
 from django.core.cache import cache
 
 from .http import fetch_json

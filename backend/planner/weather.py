@@ -1,3 +1,5 @@
+"""Forecast at the time the truck arrives."""
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from math import ceil

@@ -1,3 +1,5 @@
+"""Checks the trip details from the browser."""
+
 from datetime import datetime
 
 from rest_framework import serializers

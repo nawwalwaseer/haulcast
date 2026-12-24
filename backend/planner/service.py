@@ -1,3 +1,5 @@
+"""Plans a trip by joining all the steps."""
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta

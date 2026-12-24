@@ -1,3 +1,5 @@
+"""Finds up to three truck routes."""
+
 import logging
 import re
 from bisect import bisect_left, bisect_right

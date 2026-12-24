@@ -1,3 +1,5 @@
+"""Ranks the routes and explains the choice."""
+
 from dataclasses import dataclass
 
 from .risk import Level

@@ -1,3 +1,5 @@
+"""Weather points for the heatmap."""
+
 from math import cos, floor, radians
 
 from .geo import Point, miles_between

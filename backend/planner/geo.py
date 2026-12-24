@@ -1,3 +1,5 @@
+"""Distance and map math."""
+
 from bisect import bisect_right
 from math import asin, atan2, cos, degrees, hypot, radians, sin, sqrt
 

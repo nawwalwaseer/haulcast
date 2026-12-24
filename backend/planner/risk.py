@@ -1,3 +1,5 @@
+"""Risk levels and load rules."""
+
 from dataclasses import dataclass
 from enum import IntEnum
 

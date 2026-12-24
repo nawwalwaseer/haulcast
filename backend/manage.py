@@ -1,4 +1,6 @@
 #!/usr/bin/env python
+"""Runs Django commands."""
+
 import os
 import sys
 
