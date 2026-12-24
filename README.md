@@ -6,6 +6,8 @@ Haulcast helps a truck driver choose the safest route. It compares three truck r
 
 **Built with:** React, TypeScript, MapLibre GL, Django and Django REST Framework
 
+![Three routes from Norfolk to Savannah, with risk levels and the forecast slider](docs/screenshot.png)
+
 ## What it does
 
 - Finds three different truck routes for a trip

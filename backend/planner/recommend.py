@@ -62,7 +62,7 @@ def explain(risks: list[RouteRisk], order: list[int]) -> str:
     fastest = min(risks, key=lambda r: r.travel_seconds)
     if best.travel_seconds > fastest.travel_seconds:
         extra = _duration(best.travel_seconds - fastest.travel_seconds)
-        return f"{_drawback(fastest, best)} It takes {extra} longer."
+        return f"{_drawback(fastest, best)} The recommended route takes {extra} longer."
 
     second = risks[order[1]]
     if second.danger() == best.danger() and second.average <= best.average + SAME_AVERAGE:

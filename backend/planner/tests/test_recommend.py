@@ -16,7 +16,7 @@ class RankTests(SimpleTestCase):
         self.assertEqual(
             explain(routes, rank(routes)),
             "The fastest route has 20 miles of Severe risk, and this one has 10. "
-            "It takes 4 h longer.",
+            "The recommended route takes 4 h longer.",
         )
 
     def test_high_miles_break_a_severe_tie(self):
@@ -51,7 +51,7 @@ class RankTests(SimpleTestCase):
         self.assertEqual(
             explain(routes, rank(routes)),
             "The fastest route has 25 miles of Severe risk, and this one has none. "
-            "It takes 36 min longer.",
+            "The recommended route takes 36 min longer.",
         )
 
     def test_all_routes_blocked(self):
