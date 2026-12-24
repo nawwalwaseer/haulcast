@@ -59,36 +59,40 @@ def explain(risks: list[RouteRisk], order: list[int]) -> str:
     if len(order) == 1:
         return "This is the only truck route found for this trip."
 
+    fastest = min(risks, key=lambda r: r.travel_seconds)
+    if best.travel_seconds > fastest.travel_seconds:
+        extra = _duration(best.travel_seconds - fastest.travel_seconds)
+        return f"{_drawback(fastest, best)} It takes {extra} longer."
+
     second = risks[order[1]]
-    if second.blocked:
-        reason = "It is the only route without No Travel weather."
-    elif best.miles(Level.SEVERE) != second.miles(Level.SEVERE):
-        reason = _fewest("Severe", best.miles(Level.SEVERE), second.miles(Level.SEVERE))
-    elif best.miles(Level.HIGH) != second.miles(Level.HIGH):
-        reason = _fewest("High", best.miles(Level.HIGH), second.miles(Level.HIGH))
-    elif second.average > best.average + SAME_AVERAGE:
-        reason = (
-            f"It has the lowest average risk: {best.average:.2f} out of 4, "
-            f"and the next route has {second.average:.2f}."
-        )
-    else:
-        reason = (
-            "The weather risk is about the same on the best routes, and this one is the fastest."
-        )
-
-    extra = best.travel_seconds - min(r.travel_seconds for r in risks)
-    if extra >= 60:
-        reason += f" It takes {_duration(extra)} longer than the fastest route."
-    return reason
+    if second.danger() == best.danger() and second.average <= best.average + SAME_AVERAGE:
+        return "It is the fastest route, and no other route has clearly safer weather."
+    return "It is the fastest route and has the lowest weather risk."
 
 
-def _fewest(level: str, best: int, second: int) -> str:
-    amount = f"{best} {'mile' if best == 1 else 'miles'}" if best else "none"
-    return f"It has the fewest {level} risk miles: {amount}, and the next route has {second}."
+def _drawback(fastest: RouteRisk, best: RouteRisk) -> str:
+    """The first reason why the fastest route lost."""
+    for level in (Level.NO_TRAVEL, Level.SEVERE, Level.HIGH):
+        if fastest.miles(level) != best.miles(level):
+            here = best.miles(level) or "none"
+            return (
+                f"The fastest route has {_miles(fastest.miles(level))} "
+                f"of {level.label} risk, and this one has {here}."
+            )
+    if fastest.blocked:
+        return "The fastest route has No Travel weather."
+    return (
+        f"The fastest route has a higher average risk: {fastest.average:.2f} out of 4, "
+        f"against {best.average:.2f}."
+    )
+
+
+def _miles(count: int) -> str:
+    return f"{count} mile" if count == 1 else f"{count} miles"
 
 
 def _duration(seconds: float) -> str:
-    hours, minutes = divmod(round(seconds / 60), 60)
+    hours, minutes = divmod(max(1, round(seconds / 60)), 60)
     return " ".join(
         p for p in (f"{hours} h" if hours else "", f"{minutes} min" if minutes else "") if p
     )

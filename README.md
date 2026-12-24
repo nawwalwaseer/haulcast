@@ -2,7 +2,7 @@
 
 Haulcast helps a truck driver choose the safest route. It compares three truck routes using the weather forecast for the time the truck will reach each point, the weight of the load, and the travel time.
 
-**Live app:** LIVE_URL
+**Live app:** https://haulcast-ten.vercel.app
 
 **Built with:** React, TypeScript, MapLibre GL, Django and Django REST Framework
 
