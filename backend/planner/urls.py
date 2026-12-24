@@ -1,4 +1,6 @@
-"""API addresses."""
+"""The API addresses.
+One to search places and one to plan a trip.
+"""
 
 from django.urls import path
 

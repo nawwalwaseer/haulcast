@@ -1,4 +1,6 @@
-"""Plans a trip by joining all the steps."""
+"""Plans the whole trip by calling the other files in order.
+Routes first, then weather, risk, the best route and the heatmap.
+"""
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -23,11 +25,13 @@ ROUTE_CACHE_SECONDS = 12 * 3600
 
 
 class InvalidTrip(Exception):
-    pass
+    """The trip cannot be planned, for example the departure is in the past."""
 
 
 @dataclass(frozen=True)
 class Trip:
+    """What the user asked for."""
+
     origin: Point
     destination: Point
     load_lb: float
@@ -38,6 +42,8 @@ class Trip:
 
 @dataclass(frozen=True)
 class Checkpoint:
+    """One checked spot on the route, with its arrival time, weather and risk."""
+
     mile: float
     point: Point
     arrival: float
@@ -48,6 +54,7 @@ class Checkpoint:
 
 
 def plan_trip(trip: Trip) -> dict:
+    """Main function of the app. Runs every step and returns the full answer for the page."""
     with ThreadPoolExecutor(1) as pool:
         start = pool.submit(_departure, trip)
         routes = _cached_routes(trip)
@@ -99,12 +106,13 @@ def plan_trip(trip: Trip) -> dict:
 
 
 def checkpoint_miles(total: float, interval: int) -> list[float]:
-    """The start, every interval, and the destination."""
+    """The miles to check: the start, every interval, and the destination."""
     marks = [float(m) for m in range(0, ceil(total), interval)]
     return [*marks, total]
 
 
 def miles_by_level(checkpoints: list[Checkpoint]) -> dict[Level, float]:
+    """Add up how many miles have each risk level."""
     result = {level: 0.0 for level in Level}
     for checkpoint in checkpoints:
         start, end = checkpoint.covers
@@ -121,6 +129,7 @@ def _check_route(
     forecasts: dict[Point, Forecast],
     load_lb: float,
 ) -> list[Checkpoint]:
+    """Get the arrival time, weather and risk at every checkpoint of one route."""
     checkpoints = []
     for i, (mile, point) in enumerate(zip(miles, points)):
         forecast = forecasts[cell_of(point)]
@@ -144,6 +153,7 @@ def _check_route(
 
 
 def _cached_routes(trip: Trip) -> list[Route]:
+    """Use the saved routes for this trip, or find them and save them for 12 hours."""
     places = (*trip.origin, *trip.destination)
     key = "routes:" + ":".join(f"{v:.4f}" for v in places) + f":{trip.load_lb:.0f}"
     routes = cache.get(key)
@@ -154,6 +164,7 @@ def _cached_routes(trip: Trip) -> list[Route]:
 
 
 def _usable_interval(routes: list[Route], wanted: int) -> tuple[int, list[str]]:
+    """Use a bigger gap between checkpoints when the trip is very long."""
     for interval in INTERVALS:
         count = sum(r.total_miles / interval + 2 for r in routes)
         if interval >= wanted and (count <= MAX_CHECKPOINTS or interval == INTERVALS[-1]):
@@ -166,6 +177,7 @@ def _usable_interval(routes: list[Route], wanted: int) -> tuple[int, list[str]]:
 
 
 def _route_notices(routes: list[Route]) -> list[str]:
+    """Tell the user when fewer than three routes were found."""
     if len(routes) >= 3:
         return []
     found = "one route" if len(routes) == 1 else "two routes"
@@ -173,6 +185,7 @@ def _route_notices(routes: list[Route]) -> list[str]:
 
 
 def _departure(trip: Trip) -> tuple[float, str]:
+    """Get the start time and time zone, and check that the time is allowed."""
     here = cell_of(trip.origin)
     zone = forecasts_for([trip.origin], days=4)[here].timezone
     now = datetime.now(UTC)
@@ -187,15 +200,18 @@ def _departure(trip: Trip) -> tuple[float, str]:
 
 
 def _forecast_days(last_hour: float) -> int:
+    """How many days of forecast to ask for: 4, 7, 11 or 16."""
     days = ceil((last_hour - datetime.now(UTC).timestamp()) / DAY) + 1
     return next(option for option in (4, 7, 11, 16) if days <= option or option == 16)
 
 
 def _route_id(index: int) -> str:
+    """Name the routes A, B and C."""
     return "ABC"[index]
 
 
 def _iso(timestamp: float, zone: str) -> str:
+    """Write a time as text in the local time zone."""
     return datetime.fromtimestamp(timestamp, ZoneInfo(zone)).isoformat(timespec="seconds")
 
 
@@ -208,6 +224,7 @@ def _route_json(
     stops: list[Stop],
     departure: float,
 ) -> dict:
+    """Put one route in the shape the page needs."""
     return {
         "id": _route_id(index),
         "rank": position,
@@ -234,6 +251,7 @@ def _route_json(
 
 
 def _checkpoint_json(checkpoint: Checkpoint, departure: float) -> dict:
+    """Put one checkpoint in the shape the page needs."""
     weather = checkpoint.conditions
     return {
         "mile": round(checkpoint.mile, 1),
@@ -252,7 +270,7 @@ def _checkpoint_json(checkpoint: Checkpoint, departure: float) -> dict:
 
 
 def _sections(route: Route, checkpoints: list[Checkpoint]) -> list[dict]:
-    """The route line cut where the risk level changes, ready to draw."""
+    """Cut the route line where the risk level changes, so each part gets its own color."""
     merged = []
     for checkpoint in checkpoints:
         start, end = checkpoint.covers

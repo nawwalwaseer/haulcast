@@ -1,4 +1,6 @@
-"""Weather points for the heatmap."""
+"""Prepares the weather colors around the roads.
+It picks points near the routes and gets the risk at each one for 48 hours.
+"""
 
 from math import cos, floor, radians
 
@@ -14,7 +16,7 @@ MILES_PER_DEGREE = 69.0
 
 
 def corridor_grid(routes: list[Route]) -> tuple[list[Point], float]:
-    """Evenly spaced points around the routes, and the spacing in miles."""
+    """Pick evenly spaced points around the routes, and return the gap between them in miles."""
     path = [p for route in routes for p in route.sample(100)]
     spacing = max(3.0, max(r.total_miles for r in routes) / 30)
     while True:
@@ -25,6 +27,7 @@ def corridor_grid(routes: list[Route]) -> tuple[list[Point], float]:
 
 
 def _grid_near(path: list[Point], spacing: float) -> list[Point]:
+    """Make a grid of points and keep only the ones close to the road."""
     middle = sum(p[0] for p in path) / len(path)
     dlat = spacing / MILES_PER_DEGREE
     dlon = dlat / cos(radians(middle))
@@ -50,6 +53,7 @@ def build_heatmap(
     departure: float,
     load_lb: float,
 ) -> dict:
+    """Get the risk, wind, rain and snow at every point for each hour."""
     cells = list(dict.fromkeys(cell_of(p) for p in points))
     result = {
         "hours": HOURS,

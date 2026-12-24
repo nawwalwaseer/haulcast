@@ -1,4 +1,6 @@
-"""Calls outside services and retries when they are busy."""
+"""Calls the outside map and weather services.
+If a service is busy, it waits a little and tries again.
+"""
 
 import logging
 import time
@@ -16,7 +18,7 @@ class UpstreamError(Exception):
 
 
 def fetch_json(method: str, url: str, *, timeout: float = 20, **kwargs):
-    """Call a public API and return its JSON, retrying when it is busy."""
+    """Call a service and return its data. Try up to 3 times if it is busy."""
     host = url.split("/")[2]
     for delay in (*RETRY_DELAYS, None):
         try:

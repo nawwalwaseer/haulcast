@@ -1,4 +1,6 @@
-"""Finds up to three truck routes."""
+"""Finds up to three different truck routes.
+The route service often gives only one or two, so it also tries points off to the side.
+"""
 
 import logging
 import re
@@ -44,6 +46,8 @@ valhalla_slots = Semaphore(3)
 
 @dataclass
 class Route:
+    """One route: its points, and the miles and seconds from the start to each point."""
+
     points: list[Point]
     miles: list[float]
     seconds: list[float]
@@ -51,36 +55,43 @@ class Route:
 
     @property
     def total_miles(self) -> float:
+        """Full length of the route in miles."""
         return self.miles[-1]
 
     @property
     def total_seconds(self) -> float:
+        """Full driving time in seconds, without breaks."""
         return self.seconds[-1]
 
     @property
     def name(self) -> str:
+        """Name the route after its main roads, like "I-80, I-76"."""
         roads = sorted(self.road_miles, key=self.road_miles.get, reverse=True)
         main = [r for r in roads if self.road_miles[r] >= self.total_miles * 0.08]
         return ", ".join((main or roads)[:3]) or "Local roads"
 
     def point_at(self, mile: float) -> Point:
+        """The map point at this mile."""
         return (
             interpolate(self.miles, [p[0] for p in self.points], mile),
             interpolate(self.miles, [p[1] for p in self.points], mile),
         )
 
     def seconds_at(self, mile: float) -> float:
+        """Driving time to reach this mile."""
         return interpolate(self.miles, self.seconds, mile)
 
     def mile_at(self, seconds: float) -> float:
+        """The mile reached after this much driving time."""
         return interpolate(self.seconds, self.miles, seconds)
 
     def part(self, start: float, end: float) -> list[Point]:
-        """The line between two mile marks, including both ends."""
+        """The piece of the route line between two miles."""
         first, last = bisect_right(self.miles, start), bisect_left(self.miles, end)
         return [self.point_at(start), *self.points[first:last], self.point_at(end)]
 
     def sample(self, count: int = 400) -> list[Point]:
+        """Evenly spaced points along the route."""
         lats = [p[0] for p in self.points]
         lons = [p[1] for p in self.points]
         step = self.total_miles / count
@@ -91,11 +102,12 @@ class Route:
 
 
 def find_routes(origin: Point, destination: Point, load_lb: float) -> list[Route]:
-    """Return up to three different truck routes, fastest first."""
+    """Main function here. Return up to three different truck routes, fastest first."""
     rounds = [[offset_midpoint(origin, destination, f) for f in pair] for pair in DETOUR_ROUNDS]
     with ThreadPoolExecutor(3) as pool:
 
         def detours(vias: list[Point]) -> list[Future]:
+            """Ask for routes that pass through each of these side points."""
             return [
                 pool.submit(_try_truck_route, [origin, via, destination], load_lb) for via in vias
             ]
@@ -115,7 +127,7 @@ def find_routes(origin: Point, destination: Point, load_lb: float) -> list[Route
 
 
 def pick_distinct(routes: list[Route], time_ratio: float = MAX_TIME_RATIO) -> list[Route]:
-    """Pick the fastest routes that do not follow nearly the same roads."""
+    """Keep the fastest routes that do not use nearly the same roads."""
     if not routes:
         return []
     ranked = sorted(routes, key=lambda r: r.total_seconds)
@@ -134,7 +146,7 @@ def pick_distinct(routes: list[Route], time_ratio: float = MAX_TIME_RATIO) -> li
 
 
 def overlap(route: Route, other: Route) -> float:
-    """Share of a route that runs close to another route, from 0 to 1."""
+    """How much of one route runs close to another, from 0 to 1."""
     size = min(0.1, max(0.004, other.total_miles / 6000))
     near = set()
     for lat, lon in other.sample():
@@ -145,7 +157,7 @@ def overlap(route: Route, other: Route) -> float:
 
 
 def backtrack_share(route: Route) -> float:
-    """Share of a route that drives back along a road it has already used."""
+    """How much of a route goes back over a road it already used, from 0 to 1."""
     count = 1000
     step = route.total_miles / count
     close = max(0.05, step / 2)
@@ -161,6 +173,7 @@ def backtrack_share(route: Route) -> float:
 
 
 def _direct_routes(origin: Point, destination: Point, load_lb: float) -> list[Route]:
+    """Ask for the normal routes, with no side points."""
     if miles_between(origin, destination) > MAX_REQUEST_MILES:
         return [_truck_route([origin, destination], load_lb)]
     stops = [_stop(origin), _stop(destination)]
@@ -170,6 +183,7 @@ def _direct_routes(origin: Point, destination: Point, load_lb: float) -> list[Ro
 
 
 def _try_truck_route(points: list[Point], load_lb: float) -> Route | None:
+    """Try to get a route, and return nothing if it fails."""
     try:
         return _truck_route(points, load_lb)
     except UpstreamError as error:
@@ -178,6 +192,7 @@ def _try_truck_route(points: list[Point], load_lb: float) -> Route | None:
 
 
 def _truck_route(points: list[Point], load_lb: float) -> Route:
+    """Get one truck route through the given points."""
     stops = [_stop(points[0])]
     stops += [_stop(p, type="through", search_filter=HIGHWAYS) for p in points[1:-1]]
     stops += [_stop(points[-1])]
@@ -185,6 +200,7 @@ def _truck_route(points: list[Point], load_lb: float) -> Route:
     if length <= MAX_REQUEST_MILES:
         return _parse_trips([_valhalla(stops, load_lb)["trip"]])
 
+    # The truck route service has a length limit, so long trips are sent in parts.
     requests = _split_long_trip(points)
     with ThreadPoolExecutor(3) as pool:
         parts = list(pool.map(lambda part: _valhalla(part, load_lb), requests))
@@ -192,15 +208,12 @@ def _truck_route(points: list[Point], load_lb: float) -> Route:
 
 
 def _stop(point: Point, **options) -> dict:
+    """Write a point the way the route service wants it."""
     return {"lat": point[0], "lon": point[1], "type": "break", **options}
 
 
 def _split_long_trip(points: list[Point]) -> list[list[dict]]:
-    """Split a trip that is too long for one request.
-
-    The truck router limits trip length. A car route has no such limit, so it gives
-    highway points ("pins") that keep every part of the truck route on the same corridor.
-    """
+    """Split a very long trip into parts, using a car route to stay on the same roads."""
     path = _osrm_path(points)
     pins, last = [], path[0]
     for here, ahead in pairwise(path):
@@ -228,6 +241,7 @@ def _split_long_trip(points: list[Point]) -> list[list[dict]]:
 
 
 def _osrm_path(points: list[Point]) -> list[Point]:
+    """Get a car route, used as a guide for very long trips."""
     coordinates = ";".join(f"{lon:.5f},{lat:.5f}" for lat, lon in points)
     params = {"overview": "full", "geometries": "polyline6", "continue_straight": "true"}
     try:
@@ -240,6 +254,7 @@ def _osrm_path(points: list[Point]) -> list[Point]:
 
 
 def _valhalla(stops: list[dict], load_lb: float, alternates: int = 0) -> dict:
+    """Ask the truck route service for a route. The truck weight is sent with it."""
     body = {
         "locations": stops,
         "costing": "truck",
@@ -260,6 +275,7 @@ def _valhalla(stops: list[dict], load_lb: float, alternates: int = 0) -> dict:
 
 
 def _parse_trips(trips: list[dict]) -> Route:
+    """Turn the answer into one Route, with miles and time at every point."""
     points, miles, seconds = [], [0.0], [0.0]
     roads = defaultdict(float)
     for trip in trips:

@@ -1,4 +1,6 @@
-"""Distance and map math."""
+"""Distance and map math for the whole app.
+It works out how far apart points are and cleans up route lines.
+"""
 
 from bisect import bisect_right
 from math import asin, atan2, cos, degrees, hypot, radians, sin, sqrt
@@ -9,6 +11,7 @@ Point = tuple[float, float]  # (lat, lon)
 
 
 def miles_between(a: Point, b: Point) -> float:
+    """Distance in miles between two points on the earth."""
     lat1, lat2 = radians(a[0]), radians(b[0])
     dlat, dlon = lat2 - lat1, radians(b[1] - a[1])
     h = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2
@@ -16,6 +19,7 @@ def miles_between(a: Point, b: Point) -> float:
 
 
 def heading(a: Point, b: Point) -> float:
+    """Compass direction from one point to another, from 0 to 360 degrees."""
     lat1, lat2, dlon = radians(a[0]), radians(b[0]), radians(b[1] - a[1])
     y = sin(dlon) * cos(lat2)
     x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dlon)
@@ -23,7 +27,7 @@ def heading(a: Point, b: Point) -> float:
 
 
 def offset_midpoint(a: Point, b: Point, fraction: float) -> Point:
-    """Point beside the middle of a-b, moved sideways by a fraction of its length."""
+    """A point to the side of the middle of the trip, used to ask for a different route."""
     mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
     scale = cos(radians(mid[0]))
     dlat, dlon = b[0] - a[0], (b[1] - a[1]) * scale
@@ -31,6 +35,7 @@ def offset_midpoint(a: Point, b: Point, fraction: float) -> Point:
 
 
 def decode_polyline(encoded: str, precision: int = 6) -> list[Point]:
+    """Turn the short text we get for a route line into a list of map points."""
     factor = 10**precision
     points, index, lat, lon = [], 0, 0, 0
     while index < len(encoded):
@@ -52,6 +57,7 @@ def decode_polyline(encoded: str, precision: int = 6) -> list[Point]:
 
 
 def interpolate(xs: list[float], ys: list[float], x: float) -> float:
+    """Find the value at x when we only know the values before and after it."""
     if x <= xs[0]:
         return ys[0]
     if x >= xs[-1]:
@@ -62,7 +68,7 @@ def interpolate(xs: list[float], ys: list[float], x: float) -> float:
 
 
 def simplify(points: list[Point], tolerance: float = 0.0006) -> list[Point]:
-    """Douglas-Peucker line simplification. The tolerance is in degrees."""
+    """Drop points that barely change the shape of a line, so the map draws faster."""
     if len(points) < 3:
         return points
     keep = {0, len(points) - 1}

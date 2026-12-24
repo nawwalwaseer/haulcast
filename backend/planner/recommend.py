@@ -1,4 +1,6 @@
-"""Ranks the routes and explains the choice."""
+"""Picks the best route and says why.
+Safety comes first, then travel time.
+"""
 
 from dataclasses import dataclass
 
@@ -10,24 +12,28 @@ SAME_AVERAGE = 0.1
 
 @dataclass(frozen=True)
 class RouteRisk:
+    """The miles at each risk level and the travel time for one route."""
+
     miles_by_level: dict[Level, float]
     travel_seconds: float
 
     @property
     def average(self) -> float:
-        """Average level (0 Low to 4 No Travel), weighted by miles."""
+        """Average risk of the route, from 0 (Low) to 4 (No Travel)."""
         total = sum(self.miles_by_level.values())
         return sum(level * miles for level, miles in self.miles_by_level.items()) / total
 
     def miles(self, level: Level) -> int:
+        """How many miles of the route have this risk level."""
         return round(self.miles_by_level.get(level, 0))
 
     @property
     def blocked(self) -> bool:
+        """True if any part of the route is No Travel."""
         return self.miles_by_level.get(Level.NO_TRAVEL, 0) > 0
 
     def danger(self) -> tuple:
-        """The first things to compare. Smaller is better."""
+        """What we compare first: No Travel, Severe, then High miles. Smaller is better."""
         return (
             self.blocked,
             self.miles(Level.NO_TRAVEL),
@@ -37,7 +43,7 @@ class RouteRisk:
 
 
 def rank(risks: list[RouteRisk]) -> list[int]:
-    """Positions of the routes, best first."""
+    """Put the routes in order, best first. If two are about equally safe, the faster one wins."""
     left, order = list(range(len(risks))), []
     while left:
         least = min(risks[i].danger() for i in left)
@@ -51,7 +57,7 @@ def rank(risks: list[RouteRisk]) -> list[int]:
 
 
 def explain(risks: list[RouteRisk], order: list[int]) -> str:
-    """Say in plain words why the first route in the order is the best one."""
+    """Say in plain words why the first route is the best one."""
     best = risks[order[0]]
     if best.blocked:
         return (
@@ -73,7 +79,7 @@ def explain(risks: list[RouteRisk], order: list[int]) -> str:
 
 
 def _drawback(fastest: RouteRisk, best: RouteRisk) -> str:
-    """The first reason why the fastest route lost."""
+    """Say what is wrong with the fastest route when it is not the one we pick."""
     if fastest.blocked:
         return "The fastest route has No Travel weather, which is not safe for this load."
     for level in (Level.SEVERE, Level.HIGH):
@@ -90,10 +96,12 @@ def _drawback(fastest: RouteRisk, best: RouteRisk) -> str:
 
 
 def _miles(count: int) -> str:
+    """Write miles as text, like "1 mile" or "5 miles"."""
     return f"{count} mile" if count == 1 else f"{count} miles"
 
 
 def _duration(seconds: float) -> str:
+    """Write seconds as text, like "2 h 15 min"."""
     hours, minutes = divmod(max(1, round(seconds / 60)), 60)
     return " ".join(
         p for p in (f"{hours} h" if hours else "", f"{minutes} min" if minutes else "") if p

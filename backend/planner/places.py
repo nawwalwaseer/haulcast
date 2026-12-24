@@ -1,4 +1,6 @@
-"""Place search."""
+"""Finds places when the user types in the search box.
+It remembers each search for a day, so the same search is fast next time.
+"""
 
 from django.core.cache import cache
 
@@ -9,6 +11,7 @@ NORTH_AMERICA = "-170,14,-50,72"
 
 
 def search(text: str) -> list[dict]:
+    """Return up to 6 places that match the text."""
     key = "places:" + "".join(c if c.isalnum() else "_" for c in text.lower())
     places = cache.get(key)
     if places is None:
@@ -20,6 +23,7 @@ def search(text: str) -> list[dict]:
 
 
 def _parse(feature: dict) -> dict:
+    """Take one search result and keep only the name, address and location."""
     info = feature["properties"]
     lon, lat = feature["geometry"]["coordinates"]
     street = " ".join(filter(None, (info.get("housenumber"), info.get("street"))))

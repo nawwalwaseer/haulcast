@@ -1,10 +1,14 @@
-"""Risk levels and load rules."""
+"""Turns wind, rain and snow into a risk level.
+Heavy trucks get a stricter level in strong wind.
+"""
 
 from dataclasses import dataclass
 from enum import IntEnum
 
 
 class Level(IntEnum):
+    """The five risk levels, from Low to No Travel."""
+
     LOW = 0
     MODERATE = 1
     HIGH = 2
@@ -13,6 +17,7 @@ class Level(IntEnum):
 
     @property
     def label(self) -> str:
+        """The level name as shown on the page, like "No Travel"."""
         return self.name.replace("_", " ").title()
 
 
@@ -27,23 +32,29 @@ VERY_HEAVY_LOAD_LB = 40_000
 
 @dataclass(frozen=True)
 class Risk:
+    """A risk level and the weather that caused it."""
+
     level: Level
     reasons: tuple[str, ...]
 
 
 def wind_level(mph: float) -> Level:
+    """Risk level from wind only, before looking at the load."""
     return Level(sum(mph >= start for start in WIND_MPH))
 
 
 def rain_level(inches: float) -> Level:
+    """Risk level from rain."""
     return _precipitation_level(inches, RAIN_IN_PER_HOUR)
 
 
 def snow_level(inches: float) -> Level:
+    """Risk level from snow."""
     return _precipitation_level(inches, SNOW_IN_PER_HOUR)
 
 
 def _precipitation_level(inches: float, starts: tuple[float, ...]) -> Level:
+    """Find the level for rain or snow from its list of limits."""
     # The rules say "more than" for No Travel, so the last limit itself is still Severe.
     *lower, no_travel = starts
     if inches > no_travel:
@@ -52,7 +63,7 @@ def _precipitation_level(inches: float, starts: tuple[float, ...]) -> Level:
 
 
 def loaded_wind_level(mph: float, load_lb: float) -> Level:
-    """Wind level after the load rules: heavy trucks get a stricter level."""
+    """Wind level after the load rules. Heavy trucks can move up one level."""
     level = wind_level(mph)
     if level == Level.SEVERE and load_lb > HEAVY_LOAD_LB:
         return Level.NO_TRAVEL
@@ -62,7 +73,7 @@ def loaded_wind_level(mph: float, load_lb: float) -> Level:
 
 
 def assess(wind: float, rain: float, snow: float, load_lb: float) -> Risk:
-    """The worst single condition decides the level of a checkpoint."""
+    """Final risk at a checkpoint. The worst of wind, rain and snow decides it."""
     wind_text = f"Wind {wind:.0f} mph"
     if loaded_wind_level(wind, load_lb) > wind_level(wind):
         wind_text += f" with a {load_lb:,.0f} lb load"
@@ -78,7 +89,7 @@ def assess(wind: float, rain: float, snow: float, load_lb: float) -> Risk:
 
 
 def score(wind: float, rain: float, snow: float, load_lb: float) -> float:
-    """Risk as a smooth 0-4 number for the heatmap. Rounding down gives the level."""
+    """Risk as a number from 0 to 4 for the heatmap. Rounding down gives the level."""
     values = (
         _position(wind, WIND_MPH, loaded_wind_level(wind, load_lb)),
         _position(rain, RAIN_IN_PER_HOUR, rain_level(rain)),
@@ -88,6 +99,7 @@ def score(wind: float, rain: float, snow: float, load_lb: float) -> float:
 
 
 def _position(value: float, starts: tuple[float, ...], level: Level) -> float:
+    """Turn one weather value into a number from 0 to 4."""
     if level == Level.NO_TRAVEL:
         return 4.0
     low, high = (0, *starts)[level], starts[level]
